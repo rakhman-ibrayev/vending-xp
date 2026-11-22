@@ -108,7 +108,12 @@ const withBootReceiverSource: ConfigPlugin = config =>
 
       fs.mkdirSync(destDir, { recursive: true })
       const destPath = path.join(destDir, 'BootReceiver.kt')
-      fs.copyFileSync(srcPath, destPath)
+      // Stamp the app's package into the source so it always matches
+      // android.package in app.config.ts.
+      const source = fs
+        .readFileSync(srcPath, 'utf8')
+        .replace(/^package .*$/m, `package ${pkg}`)
+      fs.writeFileSync(destPath, source)
 
       return config
     }

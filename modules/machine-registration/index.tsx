@@ -1,14 +1,15 @@
-import { Button } from '@/components/ui/button'
 import { useMachine } from '@/entities/machines/use-machine'
 import { useVendingMachine } from '@/entities/machines/use-vending-machine'
-import { StyleSheet, Text, View } from 'react-native'
-import QRCode from 'react-native-qrcode-svg'
 import { hideLoading, showLoading } from '@/lib/loader'
+import { Button, colors, radii, space, Text } from '@/ui'
+import { StyleSheet, View } from 'react-native'
+import QRCode from 'react-native-qrcode-svg'
 
 interface MachineRegistrationProps {
   children?: React.ReactNode
 }
 
+/** Technician-facing: shown until the backend knows this device's ID. */
 const MachineRegistration = ({ children }: MachineRegistrationProps) => {
   const { serialNumber } = useVendingMachine()
   const machineQuery = useMachine()
@@ -28,38 +29,29 @@ const MachineRegistration = ({ children }: MachineRegistrationProps) => {
 
     return (
       <View style={styles.container}>
-        <Text style={styles.title}>Аппарат не зарегистрирован</Text>
+        <Text variant="title">Аппарат не зарегистрирован</Text>
 
         <View style={styles.card}>
-          <QRCode size={200} value={machineAddUrl.toString()} />
+          <QRCode
+            size={200}
+            value={machineAddUrl.toString()}
+            color={colors.navy}
+          />
 
-          <Text style={styles.cardText}>
+          <Text variant="body" style={styles.center}>
             Отсканируйте QR-код или перейдите в панель добавления аппаратов и
-            вручную введите следующие данные:
+            вручную введите серийный номер:
           </Text>
 
-          <View style={styles.infoSection}>
-            <View style={styles.infoRow}>
-              <Text style={styles.label}>Серийный номер:</Text>
-              <Text style={styles.value}>{serialNumber || '—'}</Text>
-            </View>
-          </View>
-
-          <Button
-            style={{ marginTop: 20, width: '100%' }}
-            onPress={machineQuery.refetch}
-          >
-            Проверить регистрацию
-          </Button>
-
-          <Text style={styles.hint}>
-            После регистрации аппарата нажмите кнопку выше, чтобы обновить
-            статус.
+          <Text variant="label" selectable>
+            {serialNumber || '—'}
           </Text>
         </View>
 
-        <Text style={styles.hint}>
-          После регистрации аппарат будет доступен для управления.
+        <Button onPress={machineQuery.refetch}>Проверить регистрацию</Button>
+
+        <Text variant="small" color={colors.muted}>
+          После регистрации аппарата нажмите кнопку выше, чтобы обновить статус.
         </Text>
       </View>
     )
@@ -70,60 +62,19 @@ const MachineRegistration = ({ children }: MachineRegistrationProps) => {
 
 const styles = StyleSheet.create({
   container: {
-    padding: 20,
     flex: 1,
-    backgroundColor: '#ffffff',
-    alignItems: 'center',
     justifyContent: 'center',
-    gap: 24
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#222',
-    textAlign: 'center'
+    gap: space.xl
   },
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 24,
     alignItems: 'center',
-    maxWidth: 340,
-    gap: 16
+    gap: space.lg,
+    padding: space.xl,
+    borderRadius: radii.xl,
+    backgroundColor: colors.white
   },
-  cardText: {
-    fontSize: 18,
-    color: '#444',
-    textAlign: 'center',
-    marginVertical: 16
-  },
-  infoSection: {
-    gap: 8
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    width: '100%',
-    marginTop: 8,
-    paddingHorizontal: 8,
-    gap: 8
-  },
-  label: {
-    fontSize: 15,
-    color: '#888',
-    fontWeight: '500'
-  },
-  value: {
-    fontSize: 15,
-    color: '#222',
-    fontWeight: 'bold',
-    alignSelf: 'flex-end'
-  },
-  hint: {
-    fontSize: 16,
-    color: '#888',
-    textAlign: 'center',
-    maxWidth: 340
+  center: {
+    textAlign: 'center'
   }
 })
 

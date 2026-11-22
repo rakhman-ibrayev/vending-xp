@@ -1,38 +1,35 @@
 import { useMachine } from '@/entities/machines/use-machine'
-import { StyleSheet, Text, View } from 'react-native'
+import { useI18n } from '@/lib/i18n'
+import { colors, Text } from '@/ui'
+import { View } from 'react-native'
 
+/** The machine's support contacts from the admin panel, or null if not set. */
+const useSupportContacts = () =>
+  useMachine().data?.data.data?.support_contacts || null
+
+/** "Support" label with the contacts in large magenta type. */
 const SupportContacts = () => {
-  const machineQuery = useMachine()
-  const machineData = machineQuery.data?.data.data
+  const { t } = useI18n()
+  const contacts = useSupportContacts()
 
-  if (!machineData?.support_contacts) {
-    return null
-  }
+  if (!contacts) return null
 
   return (
-    <View style={styles.supportContact}>
-      <Text style={styles.supportContactText}>Служба поддержки:</Text>
-
-      <Text style={styles.supportContactText}>
-        {machineData.support_contacts}
+    <View style={{ gap: 6 }}>
+      <Text variant="overline" color={colors.muted}>
+        {t('support.title')}
+      </Text>
+      <Text
+        variant="price"
+        color={colors.magenta}
+        numberOfLines={2}
+        adjustsFontSizeToFit
+        minimumFontScale={0.6}
+      >
+        {contacts}
       </Text>
     </View>
   )
 }
 
-const styles = StyleSheet.create({
-  supportContact: {
-    paddingInline: 16,
-    paddingBottom: 20,
-    backgroundColor: '#ffffff',
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 16
-  },
-  supportContactText: {
-    fontSize: 22,
-    color: '#888888'
-  }
-})
-
-export { SupportContacts }
+export { SupportContacts, useSupportContacts }

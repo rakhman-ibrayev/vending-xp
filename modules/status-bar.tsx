@@ -1,85 +1,109 @@
-'use client'
-
+import { ExitModal } from '@/modules/exit-modal'
+import { HelpModal } from '@/modules/help-modal'
+import { LANGUAGE_LABELS, LANGUAGES, useI18n } from '@/lib/i18n'
+import { colors, fonts, radii, Text } from '@/ui'
 import { useNetworkState } from 'expo-network'
-import type React from 'react'
-import { useEffect, useState } from 'react'
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import MaterialIcons from '@expo/vector-icons/MaterialIcons'
-import { ExitModal } from '@/components/exit-modal'
+import { useEffect, useRef, useState } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
 
-const formatDateTime = (date: Date, dateFormat: string) => {
-  return date.toLocaleString(dateFormat, {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit'
-  })
-}
+/** Tap the clock this many times in a row to open the technician exit modal. */
+const EXIT_TAP_COUNT = 3
+/** Longest pause between taps that still counts as "in a row". */
+const EXIT_TAP_GAP_MS = 700
 
-interface StatusBarProps {
-  showWifi?: boolean
-  dateFormat?: 'ru-RU' | 'en-US'
-  backgroundColor?: string
-  textColor?: string
-  borderColor?: string
-  borderRadius?: number
-}
+const formatTime = (date: Date) =>
+  `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 
-const StatusBar = ({
-  showWifi = true,
-  dateFormat = 'ru-RU',
-  backgroundColor = '#ffffff',
-  textColor = '#000000',
-  borderColor = '#e5e7eb',
-  borderRadius = 8
-}: StatusBarProps) => {
+/** Top bar of every screen: language switch, help, and the clock. */
+const StatusBar = ({ dark = false }: { dark?: boolean }) => {
+  const { language, setLanguage } = useI18n()
   const { isConnected } = useNetworkState()
-  const [currentTime, setCurrentTime] = useState(new Date())
+  const [time, setTime] = useState(() => formatTime(new Date()))
   const [isExitModalOpen, setIsExitModalOpen] = useState(false)
+  const [isHelpOpen, setIsHelpOpen] = useState(false)
 
-  const toggleExitModal = () => setIsExitModalOpen(prev => !prev)
+  // Counted on raw touch events rather than Pressable: they stay bound to the
+  // view the touch started on however much a jittery kiosk screen reports the
+  // finger moving, and the modal opens on lift, never mid-gesture.
+  const tapTimes = useRef<number[]>([])
+
+  const handleClockTouchEnd = () => {
+    const now = Date.now()
+    const last = tapTimes.current[tapTimes.current.length - 1]
+
+    // A pause longer than the allowed gap starts a new sequence.
+    tapTimes.current =
+      last !== undefined && now - last <= EXIT_TAP_GAP_MS
+        ? [...tapTimes.current, now]
+        : [now]
+
+    if (tapTimes.current.length >= EXIT_TAP_COUNT) {
+      tapTimes.current = []
+      setIsExitModalOpen(true)
+    }
+  }
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentTime(new Date())
-    }, 1000)
-
+    const timer = setInterval(() => setTime(formatTime(new Date())), 5000)
     return () => clearInterval(timer)
   }, [])
 
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor,
-          borderColor,
-          borderRadius
-        }
-      ]}
-    >
-      {showWifi && (
-        <TouchableOpacity
-          style={styles.wifiContainer}
-          onPress={toggleExitModal}
+    <View style={styles.container}>
+      <View style={styles.languages}>
+        {LANGUAGES.map(lang => {
+          const isActive = lang === language
+
+          return (
+            <Pressable
+              key={lang}
+              onPress={() => setLanguage(lang)}
+              style={[styles.language, isActive && styles.languageActive]}
+              hitSlop={6}
+            >
+              <Text
+                variant="small"
+                color={isActive ? colors.white : colors.navy}
+                style={styles.languageText}
+              >
+                {LANGUAGE_LABELS[lang]}
+              </Text>
+            </Pressable>
+          )
+        })}
+      </View>
+
+      <View style={styles.right}>
+        <Pressable
+          onPress={() => setIsHelpOpen(true)}
+          style={styles.helpButton}
+          hitSlop={6}
+          accessibilityLabel="?"
         >
-          {isConnected && (
-            <MaterialIcons name="wifi" size={18} weight="medium" color="#000" />
-          )}
-
-          <Text style={[styles.wifiText, { color: textColor }]}>
-            {isConnected ? 'Подключено' : 'Нет соединения'}
+          <Text variant="action" style={styles.helpText}>
+            ?
           </Text>
-        </TouchableOpacity>
-      )}
+        </Pressable>
 
-      <Text style={[styles.timeText, { color: textColor }]}>
-        {formatDateTime(currentTime, dateFormat)}
-      </Text>
+        {/* Generous padding: the clock is also the technician's tap target. */}
+        <View onTouchEnd={handleClockTouchEnd} style={styles.clock}>
+          <View
+            style={[
+              styles.networkDot,
+              { backgroundColor: isConnected ? colors.success : colors.danger }
+            ]}
+          />
+          <Text variant="label" color={dark ? colors.white : colors.navy}>
+            {time}
+          </Text>
+        </View>
+      </View>
 
-      <ExitModal onClose={toggleExitModal} isOpen={isExitModalOpen} />
+      <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+      <ExitModal
+        isOpen={isExitModalOpen}
+        onClose={() => setIsExitModalOpen(false)}
+      />
     </View>
   )
 }
@@ -88,24 +112,55 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    borderWidth: 1
+    justifyContent: 'space-between'
   },
-  wifiContainer: {
+  languages: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: radii.pill,
+    backgroundColor: colors.white
+  },
+  language: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: radii.pill
+  },
+  languageActive: {
+    backgroundColor: colors.navy
+  },
+  languageText: {
+    fontFamily: fonts.semibold
+  },
+  right: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8
+    gap: 16
   },
-  wifiText: {
-    fontSize: 14,
-    fontWeight: '500'
+  helpButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.white,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
-  timeText: {
-    fontSize: 14,
-    fontFamily: 'monospace'
+  helpText: {
+    fontSize: 24,
+    lineHeight: 30
+  },
+  clock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    paddingLeft: 16,
+    paddingRight: 4
+  },
+  networkDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4
   }
 })
 
-export { StatusBar, type StatusBarProps }
+export { StatusBar }

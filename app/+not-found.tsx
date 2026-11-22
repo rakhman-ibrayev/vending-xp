@@ -1,32 +1,21 @@
-import { Link, Stack } from 'expo-router'
-import { StyleSheet, View } from 'react-native'
+import { useI18n } from '@/lib/i18n'
+import { Screen } from '@/modules/screen'
+import { Button } from '@/ui'
+import { router } from 'expo-router'
+import { useEffect } from 'react'
 
-import { ThemedText } from '@/components/themed-text'
-
+/** Customers should never land here; bounce back home on its own. */
 export default function NotFoundScreen() {
-  return (
-    <>
-      <Stack.Screen options={{ title: 'Упс!' }} />
+  const { t } = useI18n()
 
-      <View style={styles.container}>
-        <ThemedText type="title">Этого экрана не существует.</ThemedText>
-        <Link href="/" style={styles.link}>
-          <ThemedText type="link">Вернуться домой!</ThemedText>
-        </Link>
-      </View>
-    </>
+  useEffect(() => {
+    const timer = setTimeout(() => router.replace('/'), 3000)
+    return () => clearTimeout(timer)
+  }, [])
+
+  return (
+    <Screen style={{ justifyContent: 'center' }}>
+      <Button onPress={() => router.replace('/')}>{t('error.home')}</Button>
+    </Screen>
   )
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20
-  },
-  link: {
-    marginTop: 15,
-    paddingVertical: 15
-  }
-})

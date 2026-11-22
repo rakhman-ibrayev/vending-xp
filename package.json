@@ -1,5 +1,5 @@
 {
-  "name": "vending",
+  "name": "vending-xp",
   "main": "expo-router/entry",
   "version": "1.0.0",
   "scripts": {
@@ -12,9 +12,12 @@
     "update:dev": "npx eas update --platform android --environment development --channel development",
     "update:preview": "npx eas update --platform android --environment preview --channel preview",
     "update:prod": "npx eas update --platform android --environment production --channel production",
-    "test": "tsx --test services/__tests__/*.test.ts"
+    "test": "tsx --test services/__tests__/*.test.ts ui/__tests__/*.test.ts"
   },
   "dependencies": {
+    "@expo-google-fonts/golos-text": "^0.4.2",
+    "@expo-google-fonts/montserrat-alternates": "^0.4.1",
+    "@expo-google-fonts/pacifico": "^0.4.1",
     "@expo/vector-icons": "^15.0.3",
     "@react-navigation/bottom-tabs": "^7.3.10",
     "@react-navigation/elements": "^2.3.8",

@@ -60,12 +60,16 @@ export class HardwareLogger extends BaseLogger {
     )
   }
 
-  invalidSlot(slot: number, maxSlot: number): void {
+  invalidSlot(
+    slot: number,
+    reason: string,
+    details: Record<string, string> = {}
+  ): void {
     this.captureMessage(
-      `Rejected vend for invalid slot ${slot}`,
+      `Rejected vend for slot ${slot}: ${reason}`,
       'error',
       { operation: 'vend_product' },
-      { vending: { slot, maxSlot } }
+      { vending: { slot, reason, ...details } }
     )
   }
 

@@ -72,16 +72,47 @@ function cipher(enc: number, value: number): number {
 }
 
 /**
- * Maps a 1-based slot index to the controller's 1-based row/column address
- * (10 columns per row). Slots 1-10 -> row 1, cols 1-10 (manufacturer answer Q5).
- * Returns null for anything outside 1..100 or non-integers.
+ * A machine's physical shelf layout (vending_machines.shelf_layout): shelves
+ * top to bottom, each a list of slot numbers left to right. The controller
+ * addresses a coil by row = shelf position and column = position on the shelf
+ * (verified on hardware: slot 2 on the second single-coil shelf is row 2,
+ * column 1). Mirrored in vending-admin-xp `lib/xp-protocol/shelf-layout.ts`.
  */
-export function slotToMotor(slot: number): { row: number; col: number } | null {
-  if (!Number.isInteger(slot) || slot < 1 || slot > XP.MAX_SLOTS) return null
-  return {
-    row: Math.floor((slot - 1) / XP.MAX_COLS) + 1,
-    col: ((slot - 1) % XP.MAX_COLS) + 1
+export type ShelfLayout = number[][]
+
+/**
+ * Returns the layout if it is valid (1-10 shelves of 1-10 slots, slots exactly
+ * 1..N, each once), otherwise null.
+ */
+export function parseShelfLayout(value: unknown): ShelfLayout | null {
+  if (!Array.isArray(value) || value.length < 1 || value.length > XP.MAX_ROWS)
+    return null
+
+  const seen = new Set<number>()
+  for (const shelf of value) {
+    if (!Array.isArray(shelf) || shelf.length < 1 || shelf.length > XP.MAX_COLS)
+      return null
+    for (const slot of shelf) {
+      if (!Number.isInteger(slot) || slot < 1 || seen.has(slot)) return null
+      seen.add(slot)
+    }
   }
+  for (let slot = 1; slot <= seen.size; slot++) {
+    if (!seen.has(slot)) return null
+  }
+  return value as ShelfLayout
+}
+
+/** Controller row/column (1-based) of a slot, or null if it isn't in the layout. */
+export function slotToMotor(
+  layout: ShelfLayout,
+  slot: number
+): { row: number; col: number } | null {
+  for (let r = 0; r < layout.length; r++) {
+    const c = layout[r].indexOf(slot)
+    if (c !== -1) return { row: r + 1, col: c + 1 }
+  }
+  return null
 }
 
 export function encodeFrame(

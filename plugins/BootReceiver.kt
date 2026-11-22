@@ -1,4 +1,4 @@
-package com.pharmexpress.vending
+package com.vendingxp.kiosk
 
 import android.content.BroadcastReceiver
 import android.content.Context

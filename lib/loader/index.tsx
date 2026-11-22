@@ -1,4 +1,4 @@
-import { Loading } from '@/components/loading'
+import { Loading } from '@/ui'
 import { useCallback, useState } from 'react'
 
 let showLoading: (() => void) | undefined

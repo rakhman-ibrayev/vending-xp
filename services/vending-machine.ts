@@ -1,7 +1,15 @@
 import SerialService, { type XPFrame } from './serial-service'
 import { COMMANDS, OPTION_DEFAULTS, TIMEOUT, XP } from './constants'
-import { slotToMotor } from './xp-frame'
+import { slotToMotor, type ShelfLayout } from './xp-frame'
 import { logger } from './logger-service'
+
+export interface MotorResult {
+  outcome: 'success' | 'fault' | 'timeout' | 'send_failed'
+  /** Row/column the board reported in its reply (success or fault). */
+  replyRow?: number
+  replyCol?: number
+  durationMs: number
+}
 
 export interface InitializationSettings {
   devicePath?: string
@@ -15,7 +23,7 @@ class VendingMachineAPI {
   private static isInitialized = false
   private static initPromise: Promise<boolean> | null = null
   private static consumers = 0
-  private static slotCount: number | null = null
+  private static shelfLayout: ShelfLayout | null = null
   // Serializes vends so only one command/reply exchange is in flight at a time.
   private static vendQueue: Promise<unknown> = Promise.resolve()
 
@@ -79,42 +87,91 @@ class VendingMachineAPI {
     SerialService.disconnect()
   }
 
-  /** Machine's configured slot count (vending_machines.num_slots), if known. */
-  static setSlotCount(numSlots: number | null | undefined) {
-    this.slotCount =
-      typeof numSlots === 'number' && Number.isInteger(numSlots) && numSlots > 0
-        ? numSlots
-        : null
+  /** Machine's shelf layout (vending_machines.shelf_layout); maps slots to motors. */
+  static setShelfLayout(layout: ShelfLayout | null) {
+    this.shelfLayout = layout
   }
 
-  // slotIndex is 1-based (same as DB slot_index). Mapped to row/col with 10 columns per row.
+  static getShelfLayout(): ShelfLayout | null {
+    return this.shelfLayout
+  }
+
+  // slotIndex is the DB slot_index; its motor address comes from the shelf layout.
   static vendProduct(slotIndex: number): Promise<{ success: boolean }> {
-    const run = this.vendQueue.then(() => this.vendNow(slotIndex))
+    return this.enqueue(() => this.vendNow(slotIndex))
+  }
+
+  /**
+   * Technician motor test: runs the motor at an explicit row/column, bypassing
+   * the slot mapping, and reports exactly what the board answered. Shares the
+   * vend queue, so it never overlaps a customer vend.
+   */
+  static testMotor(
+    row: number,
+    col: number,
+    timeoutMs: number = TIMEOUT.RESPONSE_MS
+  ): Promise<MotorResult> {
+    const valid = (n: number) =>
+      Number.isInteger(n) && n >= 1 && n <= XP.MAX_ROWS
+    if (!valid(row) || !valid(col)) {
+      return Promise.resolve({ outcome: 'send_failed', durationMs: 0 })
+    }
+    return this.enqueue(() => this.exchange(row, col, 0, timeoutMs))
+  }
+
+  private static enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.vendQueue.then(task)
     this.vendQueue = run.catch(() => undefined)
     return run
   }
 
-  private static vendNow(slotIndex: number): Promise<{ success: boolean }> {
-    const maxSlot = Math.min(this.slotCount ?? XP.MAX_SLOTS, XP.MAX_SLOTS)
-    const motor = slotIndex <= maxSlot ? slotToMotor(slotIndex) : null
-
-    if (!motor) {
-      logger.hardware.invalidSlot(slotIndex, maxSlot)
-      return Promise.resolve({ success: false })
+  private static async vendNow(
+    slotIndex: number
+  ): Promise<{ success: boolean }> {
+    if (!this.shelfLayout) {
+      logger.hardware.invalidSlot(slotIndex, 'shelf layout not loaded')
+      return { success: false }
     }
 
-    const { row, col } = motor
-    logger.hardware.vendingStarted(slotIndex, { row, col }, TIMEOUT.RESPONSE_MS)
+    const motor = slotToMotor(this.shelfLayout, slotIndex)
+    if (!motor) {
+      logger.hardware.invalidSlot(slotIndex, 'slot not in shelf layout', {
+        layout: JSON.stringify(this.shelfLayout)
+      })
+      return { success: false }
+    }
+
+    const result = await this.exchange(
+      motor.row,
+      motor.col,
+      slotIndex,
+      TIMEOUT.RESPONSE_MS
+    )
+    return { success: result.outcome === 'success' }
+  }
+
+  /**
+   * Sends one motor-run command and waits for the matching reply.
+   * `slot` is only used for logging (0 = technician motor test).
+   */
+  private static exchange(
+    row: number,
+    col: number,
+    slot: number,
+    timeoutMs: number
+  ): Promise<MotorResult> {
+    logger.hardware.vendingStarted(slot, { row, col }, timeoutMs)
+    const startedAt = Date.now()
 
     return new Promise(resolve => {
       let settled = false
       let timeoutId: ReturnType<typeof setTimeout> | undefined
 
-      const finish = (result: { success: boolean }) => {
+      const finish = (result: Omit<MotorResult, 'durationMs'>) => {
         settled = true
         if (timeoutId) clearTimeout(timeoutId)
         unsubscribe()
-        resolve(result)
+        resolve({ ...result, durationMs: Date.now() - startedAt })
       }
 
       const unsubscribe = SerialService.onData((frame: XPFrame) => {
@@ -124,57 +181,62 @@ class VendingMachineAPI {
           // Only a success for *this* motor counts; a stale reply must not
           // complete the current order.
           if (frame.data1 !== row || frame.data2 !== col) {
-            logger.hardware.replyIgnored(slotIndex, 'row/col mismatch', {
+            logger.hardware.replyIgnored(slot, 'row/col mismatch', {
               ...frame
             })
             return
           }
-          logger.hardware.vendingSuccess(slotIndex, frame.data1, frame.data2)
-          finish({ success: true })
+          logger.hardware.vendingSuccess(slot, frame.data1, frame.data2)
+          finish({
+            outcome: 'success',
+            replyRow: frame.data1,
+            replyCol: frame.data2
+          })
         } else if (frame.cmd === COMMANDS.MOTOR_ERROR) {
           // Only one vend is in flight, so any motor error fails it.
           if (frame.data1 !== row || frame.data2 !== col) {
             logger.hardware.replyIgnored(
-              slotIndex,
+              slot,
               'fault row/col mismatch (treated as failure)',
               {
                 ...frame
               }
             )
           }
-          logger.hardware.vendingFailed(slotIndex, frame.data1, frame.data2, {
+          logger.hardware.vendingFailed(slot, frame.data1, frame.data2, {
             row,
             col
           })
-          finish({ success: false })
+          finish({
+            outcome: 'fault',
+            replyRow: frame.data1,
+            replyCol: frame.data2
+          })
         }
       })
 
       timeoutId = setTimeout(() => {
         if (settled) return
-        logger.hardware.vendingTimeout(slotIndex, TIMEOUT.RESPONSE_MS, {
-          row,
-          col
-        })
-        finish({ success: false })
-      }, TIMEOUT.RESPONSE_MS)
+        logger.hardware.vendingTimeout(slot, timeoutMs, { row, col })
+        finish({ outcome: 'timeout' })
+      }, timeoutMs)
 
       SerialService.sendCommand(COMMANDS.MOTOR_RUN, row, col)
         .then(sent => {
           if (settled || sent) return
           logger.hardware.motorRunCommandFailed(
             new Error('Serial write returned false'),
-            slotIndex
+            slot
           )
-          finish({ success: false })
+          finish({ outcome: 'send_failed' })
         })
         .catch(error => {
           if (settled) return
           logger.hardware.motorRunCommandFailed(
             error instanceof Error ? error : new Error(String(error)),
-            slotIndex
+            slot
           )
-          finish({ success: false })
+          finish({ outcome: 'send_failed' })
         })
     })
   }

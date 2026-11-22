@@ -1,14 +1,14 @@
-import { PageContainer } from '@/components/page-container'
 import { ItemSelection } from '@/modules/item-selection'
 import { MachineRegistration } from '@/modules/machine-registration'
+import { Screen } from '@/modules/screen'
 
 const VendingController = () => {
   return (
-    <PageContainer>
+    <Screen decor="home">
       <MachineRegistration>
         <ItemSelection />
       </MachineRegistration>
-    </PageContainer>
+    </Screen>
   )
 }
 

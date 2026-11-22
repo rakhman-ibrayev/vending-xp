@@ -1,27 +1,31 @@
-import { PageContainer } from '@/components/page-container'
+import { useI18n } from '@/lib/i18n'
+import { Screen } from '@/modules/screen'
+import { space, Text } from '@/ui'
 import { useNetworkState } from 'expo-network'
-import { StyleSheet, Text } from 'react-native'
+import { StyleSheet } from 'react-native'
 
 interface NoInternetProps {
   children?: React.ReactNode
 }
 
 const NoInternet = ({ children }: NoInternetProps) => {
+  const { t } = useI18n()
   const { isConnected } = useNetworkState()
 
   if (isConnected) return children
 
   return (
-    <PageContainer style={styles.container}>
-      <Text style={{ fontSize: 26 }}>Соединение отсутствует</Text>
-    </PageContainer>
+    <Screen decor="vending" style={styles.content}>
+      <Text variant="display">{t('noInternet.title')}</Text>
+      <Text variant="bodyLg">{t('noInternet.message')}</Text>
+    </Screen>
   )
 }
 
 const styles = StyleSheet.create({
-  container: {
+  content: {
     justifyContent: 'center',
-    alignItems: 'center'
+    gap: space.md
   }
 })
 
