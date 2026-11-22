@@ -1,4 +1,4 @@
-import { Alert } from '@/components/alert'
+import { Alert } from '@/ui/alert'
 import { useCallback, useState } from 'react'
 
 type AlertOptions = {
@@ -6,10 +6,9 @@ type AlertOptions = {
   message?: string
   positiveText?: string
   negativeText?: string
+  /** Kept for existing callers; every alert now uses the same look. */
   type?: 'default' | 'success' | 'error' | 'warning' | 'info'
-  animationType?: 'fade' | 'scale' | 'slide'
   overlayClose?: boolean
-  theme?: 'light' | 'dark'
   onPositivePress?: () => void
   onNegativePress?: () => void
 }
@@ -45,10 +44,7 @@ const AlertProvider = () => {
       message={options?.message}
       positiveText={options?.positiveText}
       negativeText={options?.negativeText}
-      type={options?.type}
-      animationType={options?.animationType}
       overlayClose={options?.overlayClose}
-      theme={options?.theme}
       onPositivePress={handlePositive}
       onNegativePress={handleNegative}
     />

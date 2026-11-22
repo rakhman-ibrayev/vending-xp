@@ -1,5 +1,6 @@
 import { getMachine, getMachineProducts } from '@/lib/api'
 import VendingMachineAPI from '@/services/vending-machine'
+import { parseShelfLayout } from '@/services/xp-frame'
 
 export const machinesQueries = {
   all: () => ['machines'],
@@ -9,8 +10,10 @@ export const machinesQueries = {
     queryFn: async () => {
       const res = await getMachine()
 
-      // Lets the hardware layer reject slots beyond the machine's configured count.
-      VendingMachineAPI.setSlotCount(res.data.data?.num_slots)
+      // The hardware layer maps slots to motor addresses through the layout.
+      VendingMachineAPI.setShelfLayout(
+        parseShelfLayout(res.data.data?.shelf_layout)
+      )
 
       return res
     }

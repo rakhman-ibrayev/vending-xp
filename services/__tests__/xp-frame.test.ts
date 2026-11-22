@@ -4,6 +4,7 @@ import {
   computeLrc,
   decodeFrame,
   encodeFrame,
+  parseShelfLayout,
   slotToMotor,
   XPFrameReader,
   type XPFrame
@@ -15,17 +16,62 @@ const MOTOR_ERROR = 0x10
 const frames = (reader: XPFrameReader, chunk: number[]): XPFrame[] =>
   reader.push(chunk).flatMap(e => (e.type === 'frame' ? [e.frame] : []))
 
+const LAYOUT = [[1], [2], [3, 4], [5, 6], [7, 8]]
+
 describe('slotToMotor', () => {
-  it('maps 1-based slots to 1-based row/col with 10 columns per row', () => {
-    assert.deepEqual(slotToMotor(1), { row: 1, col: 1 })
-    assert.deepEqual(slotToMotor(10), { row: 1, col: 10 })
-    assert.deepEqual(slotToMotor(11), { row: 2, col: 1 })
-    assert.deepEqual(slotToMotor(100), { row: 10, col: 10 })
+  it('maps slots to row = shelf, column = position (verified on hardware)', () => {
+    const expected = [
+      [1, 1, 1],
+      [2, 2, 1],
+      [3, 3, 1],
+      [4, 3, 2],
+      [5, 4, 1],
+      [6, 4, 2],
+      [7, 5, 1],
+      [8, 5, 2]
+    ]
+    for (const [slot, row, col] of expected) {
+      assert.deepEqual(slotToMotor(LAYOUT, slot), { row, col }, `slot ${slot}`)
+    }
   })
 
-  it('rejects out-of-range and non-integer slots', () => {
-    for (const bad of [0, -1, 101, 1.5, NaN, Infinity]) {
-      assert.equal(slotToMotor(bad), null, `slot ${bad}`)
+  it('follows the layout order, not the slot number', () => {
+    assert.deepEqual(slotToMotor([[1], [3, 2]], 2), { row: 2, col: 2 })
+  })
+
+  it('returns null for slots outside the layout', () => {
+    for (const bad of [0, -1, 9, 1.5, NaN, Infinity]) {
+      assert.equal(slotToMotor(LAYOUT, bad), null, `slot ${bad}`)
+    }
+  })
+})
+
+describe('parseShelfLayout', () => {
+  it('accepts valid layouts', () => {
+    assert.deepEqual(parseShelfLayout(LAYOUT), LAYOUT)
+    const full = Array.from({ length: 10 }, (_, r) =>
+      Array.from({ length: 10 }, (_, c) => r * 10 + c + 1)
+    )
+    assert.deepEqual(parseShelfLayout(full), full)
+  })
+
+  it('rejects invalid layouts', () => {
+    const bad: unknown[] = [
+      null,
+      undefined,
+      '[[1]]',
+      [],
+      [[1], []],
+      Array.from({ length: 11 }, (_, i) => [i + 1]),
+      [Array.from({ length: 11 }, (_, i) => i + 1)],
+      [[1], [1, 2]],
+      [[1], [3]],
+      [[0, 1]],
+      [[1, 1.5]],
+      [['1']]
+    ]
+    for (const layout of bad) {
+      assert.equal(parseShelfLayout(layout), null, JSON.stringify(layout))
     }
   })
 })
@@ -57,8 +103,9 @@ describe('encodeFrame (spec)', () => {
   })
 
   it('round-trips every ENC value for every addressable motor', () => {
-    for (let slot = 1; slot <= 100; slot++) {
-      const { row, col } = slotToMotor(slot)!
+    for (let motor = 0; motor < 100; motor++) {
+      const row = Math.floor(motor / 10) + 1
+      const col = (motor % 10) + 1
       for (let enc = 0; enc < 256; enc++) {
         const decoded = decodeFrame(encodeFrame(MOTOR_RUN, row, col, { enc }))
         assert.ok(decoded.ok)

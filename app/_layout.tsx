@@ -8,18 +8,25 @@ import { LoadingProvider } from '@/lib/loader'
 import { useConnectSSE } from '@/lib/sse'
 import { withVersionUpdateCheck } from '@/lib/version-updates/with-version-update-check'
 import { NoInternet } from '@/modules/no-internet'
-import { StatusBar } from '@/modules/status-bar'
-import { SupportContacts } from '@/modules/support-contacts'
+import { colors } from '@/ui'
+import { I18nProvider } from '@/lib/i18n'
+import { notifyActivity } from '@/lib/idle'
 import { logger } from '@/services/logger-service'
 import {
   onlineManager,
   QueryClient,
   QueryClientProvider
 } from '@tanstack/react-query'
+import {
+  GolosText_400Regular,
+  GolosText_500Medium,
+  GolosText_600SemiBold
+} from '@expo-google-fonts/golos-text'
+import { MontserratAlternates_700Bold } from '@expo-google-fonts/montserrat-alternates'
+import { Pacifico_400Regular } from '@expo-google-fonts/pacifico'
 import { useFonts } from 'expo-font'
 import * as Network from 'expo-network'
 import { Stack } from 'expo-router'
-import { StatusBar as ExpoStatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
 import { StyleSheet, View } from 'react-native'
 import * as Sentry from '@sentry/react-native'
@@ -91,7 +98,12 @@ function Routes() {
 
   return (
     <>
-      <Stack>
+      <Stack
+        screenOptions={{
+          contentStyle: { backgroundColor: colors.blush },
+          animation: 'fade'
+        }}
+      >
         <Stack.Screen name="index" options={{ headerShown: false }} />
 
         <Stack.Screen
@@ -99,15 +111,25 @@ function Routes() {
           options={{ headerShown: false, gestureEnabled: false }}
         />
 
-        <Stack.Screen name="+not-found" />
+        <Stack.Screen
+          name="motor-test"
+          options={{ headerShown: false, gestureEnabled: false }}
+        />
+
+        <Stack.Screen name="+not-found" options={{ headerShown: false }} />
       </Stack>
     </>
   )
 }
 
 const RootLayout = withVersionUpdateCheck(() => {
+  // Families must match `fonts` in ui/tokens.ts.
   const [loaded] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf')
+    MontserratAlternates_700Bold,
+    GolosText_400Regular,
+    GolosText_500Medium,
+    GolosText_600SemiBold,
+    Pacifico_400Regular
   })
   const { serialNumber } = useVendingMachine()
 
@@ -115,21 +137,17 @@ const RootLayout = withVersionUpdateCheck(() => {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <View style={styles.container}>
-        <View style={styles.statusBar}>
-          <StatusBar />
+      <I18nProvider>
+        {/* Each screen draws its own top bar and padding (modules/screen.tsx). */}
+        <View style={styles.container} onTouchStart={notifyActivity}>
+          <NoInternet>
+            <Routes />
+          </NoInternet>
+
+          <AlertProvider />
+          <LoadingProvider />
         </View>
-
-        <NoInternet>
-          <Routes />
-        </NoInternet>
-
-        <SupportContacts />
-
-        <ExpoStatusBar style="auto" />
-        <AlertProvider />
-        <LoadingProvider />
-      </View>
+      </I18nProvider>
     </QueryClientProvider>
   )
 })
@@ -139,10 +157,6 @@ export default Sentry.wrap(RootLayout)
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff'
-  },
-  statusBar: {
-    paddingInline: 18,
-    paddingTop: 36
+    backgroundColor: colors.blush
   }
 })

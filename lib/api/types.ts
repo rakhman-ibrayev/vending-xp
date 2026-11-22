@@ -8,6 +8,8 @@ export interface Machine {
   status: 'online' | 'offline'
   last_seen: string | null
   num_slots: number
+  /** Shelves top to bottom, slot numbers left to right; see services/xp-frame.ts. */
+  shelf_layout: number[][]
   device_path: string
   baud_rate: number
   data_bits: number
@@ -29,7 +31,10 @@ export interface MachineProduct {
   created_at: string
   products: {
     id: number
+    /** Russian name (from 1C). */
     name: string
+    /** Kazakh name; null until translated in the admin panel. */
+    name_kk: string | null
     price: number
     sku: string
     image: string | null

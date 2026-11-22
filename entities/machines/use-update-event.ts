@@ -9,9 +9,10 @@ export const useUpdateEvent = () => {
     event: 'update',
     callback: () => {
       console.info('[SSE] Update event received')
+      // Machine settings and its products (e.g. a new Kazakh product name);
+      // the products query key is nested under the machine's.
       queryClient.invalidateQueries({
-        queryKey: machinesQueries.machine().queryKey,
-        exact: true
+        queryKey: machinesQueries.machine().queryKey
       })
     }
   })

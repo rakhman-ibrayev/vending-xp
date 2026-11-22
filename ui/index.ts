@@ -1,0 +1,20 @@
+// The kiosk's component library. Screens import from '@/ui' only.
+// How to change things: ui/README.md.
+
+export * from './tokens'
+export { Text, type TextProps } from './text'
+export { Button, type ButtonProps, type ButtonVariant } from './button'
+export { SlotBadge } from './slot-badge'
+export { ProductPhoto } from './product-photo'
+export { ProductCard } from './product-card'
+export { ProductGrid } from './product-grid'
+export { ProductSheet } from './product-sheet'
+export { ProductStrip } from './product-strip'
+export { QrTimerFrame } from './qr-timer-frame'
+export { KaspiMark } from './kaspi-mark'
+export { DecorDots, type DecorPreset } from './decor-dots'
+export { DashedDivider } from './dashed-divider'
+export { Dialog } from './dialog'
+export { Alert } from './alert'
+export { Loading } from './loading'
+export { Numpad } from './numpad'

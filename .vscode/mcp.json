@@ -1,7 +1,7 @@
 {
   "servers": {
     "Sentry": {
-      "url": "https://mcp.sentry.dev/mcp/pharmexpress/vending",
+      "url": "https://mcp.sentry.dev/mcp/vending-xp/vending-xp",
       "type": "http"
     }
   }
